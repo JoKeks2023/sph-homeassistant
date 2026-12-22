@@ -67,7 +67,9 @@ class SphConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def _check_login(self, school_id: str, username: str, password: str) -> str | None:
         """Try to log in. Returns an error key or None."""
-        session = async_create_clientsession(self.hass, cookie_jar=aiohttp.CookieJar())
+        session = async_create_clientsession(
+            self.hass, auto_cleanup=False, cookie_jar=aiohttp.CookieJar()
+        )
         client = SphClient(session, school_id, username, password)
         try:
             await client.login()
@@ -83,7 +85,8 @@ class SphConfigFlow(ConfigFlow, domain=DOMAIN):
             await client.logout()
             return None
         finally:
-            await session.close()
+            # Home Assistant owns the shared connector: detach, never close.
+            session.detach()
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None

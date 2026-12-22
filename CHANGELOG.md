@@ -1,5 +1,11 @@
 # Changelog
 
+## Unveröffentlicht
+
+* Fix: Antwortet das Portal beim Login mit einem Serverfehler (5xx) oder „zu viele Anfragen“ (429), gilt das als Verbindungsproblem und nicht mehr als falsches Passwort. Bisher fragte Home Assistant dann nach dem Passwort und stoppte die Aktualisierung.
+* Fix: Der Login-Check bei Einrichtung und Reauth löst keine Home-Assistant-Warnung („closes the Home Assistant aiohttp session“) mehr aus.
+* CI: HA-Tests laufen zusätzlich mit Python 3.14 und damit gegen neuere Home-Assistant-Versionen; GitHub-Actions aktualisiert.
+
 ## 0.3.0 – 2026-11-25
 
 Neu: Tagesübersicht und Unterrichtsende, Änderungs-Events und -Historie, Diagnose-Sensoren, Karte 2.0. Alles wird aus den bereits geladenen Daten berechnet, es gibt keine zusätzlichen Portal-Abrufe. Keine Änderungen an bestehenden Entitäten und Events. Nicht enthalten: Ferien-Erkennung (der Schulkalender wurde nicht auf echte Ferien-Einträge geprüft).
