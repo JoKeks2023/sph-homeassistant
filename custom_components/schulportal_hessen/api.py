@@ -91,6 +91,12 @@ async def search_schools(
     return results
 
 
+def _raise_if_unavailable(status: int) -> None:
+    """Portal outage or rate limit: says nothing about the credentials."""
+    if status >= 500 or status == 429:
+        raise SphConnectionError(f"portal error {status}")
+
+
 class SphClient:
     """Session-keeping read-only client."""
 
@@ -124,11 +130,12 @@ class SphClient:
                 headers=headers,
                 allow_redirects=False,
                 timeout=TIMEOUT,
-            ):
-                pass
+            ) as resp:
+                _raise_if_unavailable(resp.status)
             async with self._session.head(
                 CONNECT, headers=headers, allow_redirects=False, timeout=TIMEOUT
             ) as resp:
+                _raise_if_unavailable(resp.status)
                 target = resp.headers.get("Location")
             if not target:
                 raise SphAuthError("no redirect after login")
@@ -137,8 +144,8 @@ class SphClient:
                 headers=headers,
                 allow_redirects=False,
                 timeout=TIMEOUT,
-            ):
-                pass
+            ) as resp:
+                _raise_if_unavailable(resp.status)
         except (aiohttp.ClientError, TimeoutError) as err:
             raise SphConnectionError from err
 
