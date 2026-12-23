@@ -26,6 +26,7 @@ from .const import (
 )
 from .coordinator import SphData
 from .entity import SphEntity
+from .holidays import KNOWN_UNTIL
 from .subjects import full_subject
 from .timetable import (
     next_lesson_skipping_cancelled,
@@ -50,7 +51,11 @@ class SphSensorDescription(SensorEntityDescription):
 
 def _next_lesson(data: SphData):
     found, _skipped = next_lesson_skipping_cancelled(
-        data.lessons, dt_util.now(), dt_util.DEFAULT_TIME_ZONE, data.my_substitutions()
+        data.lessons,
+        dt_util.now(),
+        dt_util.DEFAULT_TIME_ZONE,
+        data.my_substitutions(),
+        data.free_days,
     )
     return found
 
@@ -62,7 +67,11 @@ def _next_lesson_value(data: SphData) -> str | None:
 
 def _next_lesson_attrs(data: SphData) -> dict[str, Any]:
     found, skipped = next_lesson_skipping_cancelled(
-        data.lessons, dt_util.now(), dt_util.DEFAULT_TIME_ZONE, data.my_substitutions()
+        data.lessons,
+        dt_util.now(),
+        dt_util.DEFAULT_TIME_ZONE,
+        data.my_substitutions(),
+        data.free_days,
     )
     if not found:
         return {}
@@ -85,7 +94,11 @@ def _next_lesson_attrs(data: SphData) -> dict[str, Any]:
 
 def _school_start(data: SphData):
     return next_school_start(
-        data.lessons, dt_util.now(), dt_util.DEFAULT_TIME_ZONE, data.my_substitutions()
+        data.lessons,
+        dt_util.now(),
+        dt_util.DEFAULT_TIME_ZONE,
+        data.my_substitutions(),
+        data.free_days,
     )
 
 
@@ -103,7 +116,11 @@ def _school_start_attrs(data: SphData) -> dict[str, Any]:
 
 def _day(data: SphData):
     return relevant_day_summary(
-        data.lessons, dt_util.now(), dt_util.DEFAULT_TIME_ZONE, data.my_substitutions()
+        data.lessons,
+        dt_util.now(),
+        dt_util.DEFAULT_TIME_ZONE,
+        data.my_substitutions(),
+        data.free_days,
     )
 
 
@@ -149,21 +166,34 @@ def _portal_status_attrs(data: SphData) -> dict[str, Any]:
 
 def _week(data: SphData):
     return week_summary(
-        data.lessons, dt_util.now(), dt_util.DEFAULT_TIME_ZONE, data.my_substitutions()
+        data.lessons,
+        dt_util.now(),
+        dt_util.DEFAULT_TIME_ZONE,
+        data.my_substitutions(),
+        data.free_days,
     )
 
 
 def _week_attrs(data: SphData) -> dict[str, Any]:
     week = _week(data)
     monday, plan = week_plan(
-        data.lessons, dt_util.now(), dt_util.DEFAULT_TIME_ZONE, data.my_substitutions()
+        data.lessons,
+        dt_util.now(),
+        dt_util.DEFAULT_TIME_ZONE,
+        data.my_substitutions(),
+        data.free_days,
     )
     return {
         "calendar_week": week.calendar_week,
         "today_is_school_day": week.today_is_school_day,
         "next_school_day": week.next_school_day.isoformat() if week.next_school_day else None,
         "days_until_next_school_day": week.days_until_next,
-        "note": "school holidays are not taken into account",
+        "holidays_known_until": KNOWN_UNTIL.isoformat(),
+        "free_days": [
+            {"date": day.isoformat(), "name": data.free_days[day]}
+            for day in (monday + timedelta(days=n) for n in range(5))
+            if day in data.free_days
+        ],
         "plan_week_start": monday.isoformat(),
         # Whole week for the Lovelace card (a few KB; no extra portal request).
         "plan": plan,

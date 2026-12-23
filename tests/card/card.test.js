@@ -58,6 +58,10 @@ assert(!JSON.stringify(c.shadowRoot).includes('"lesson normal'), "no normal less
 assert.deepStrictEqual([...c._recent()], [`${today}|2`]);
 // weekday filter removes the day
 c = render({ show_week: true, entity: "sensor.a_next", days: [(new Date().getDay() + 3) % 7 % 5] });
+// holidays: free days are named, also when the whole week has no lessons
+const holiday = { ...states, "sensor.a_week": mk("school_week", "0", { plan: [], free_days: [{ date: today, name: "Weihnachtsferien" }] }) };
+c = render({ show_week: true, entity: "sensor.a_next" }, { states: holiday });
+assert(text(c).includes("Weihnachtsferien") && !text(c).includes("Kein Stundenplan"));
 // compact mode
 c = render({ compact: true, entity: "sensor.a_next" });
 assert(text(c).includes("Deutsch") && text(c).includes("Entfall heute: 1. Std."));

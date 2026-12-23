@@ -104,6 +104,12 @@
       },
       "cancellation_tomorrow": {
         "name": "Cancellation tomorrow"
+      },
+      "holiday_today": {
+        "name": "Holiday today"
+      },
+      "holiday_tomorrow": {
+        "name": "Holiday tomorrow"
       }
     }
   },
@@ -112,12 +118,17 @@
       "init": {
         "title": "Options",
         "data": {
-          "first_hours": "Number of first periods"
+          "first_hours": "Number of first periods",
+          "extra_free_days": "Extra school-free days"
         },
         "data_description": {
-          "first_hours": "The 'Cancellation in first periods' sensor is on if any of periods 1 to N is cancelled."
+          "first_hours": "The 'Cancellation in first periods' sensor is on if any of periods 1 to N is cancelled.",
+          "extra_free_days": "Free days set by your school, e.g. 08.02.2027, 07.05.2027 - 10.05.2027. Hessian school and public holidays are already included."
         }
       }
+    },
+    "error": {
+      "invalid_dates": "Invalid date. Format: DD.MM.YYYY, separated by commas, ranges with a hyphen."
     }
   },
   "issues": {
