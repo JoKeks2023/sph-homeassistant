@@ -34,6 +34,7 @@ Server, Container oder Cloud-Dienst. Alles läuft direkt in Home Assistant.
 | 🗓️ | **Stundenplan** | Kalender „Stundenplan“ · Sensoren „Nächste Stunde“, „Unterrichtsbeginn“, „Unterrichtsende“, „Tagesübersicht“ (inkl. Freistunden) und „Schultage diese Woche“ | Wochenplan **mit eingerechneten Vertretungen** deiner Klasse (Kalender: „Entfall: Mathematik“, „Vertretung: …“, neue Raum/Lehrkraft in der Beschreibung); die Sensoren überspringen entfallene Stunden. Eine Stunde wird nur verändert, wenn Stundennummer **und** Fach zum Eintrag passen; bei Doppelstunden zählt die erste Stunde. |
 | 🔄 | **Vertretungsplan** | Sensoren „Vertretungen“ (deine Klasse) und „Vertretungen andere Klassen“ | Anzahl + Liste (Attribute), Klasse automatisch erkannt. |
 | ❌ | **Entfall** | Binary-Sensoren „Entfall heute“, „Entfall in den ersten Stunden“, „Entfall morgen“ | Nur für deine Klasse. „Erste Stunden“ = Stunde 1 bis N, N einstellbar unter *Konfigurieren* (Standard 2). |
+| 🏖️ | **Ferien & Feiertage** | Binary-Sensoren „Ferien/Feiertag heute“ und „Ferien/Feiertag morgen“ | Hessische Schulferien (bis Sommer 2030 hinterlegt, [Quelle](https://kultus.hessen.de/schulsystem/ferien/ferientermine)) und Feiertage. Stundenplan-Sensoren und -Kalender zeigen an diesen Tagen keinen Unterricht. Bewegliche Ferientage deiner Schule trägst du unter *Konfigurieren* ein. Normale Wochenenden zählen nicht als Ferien. |
 | 📚 | **Hausaufgaben** | Sensor „Hausaufgaben“ | Aktuelle Hausaufgabe je Kurs. Das Datum (`lesson_date`) ist das der **Stunde**, kein Abgabetermin – das Portal liefert keinen. |
 | 🩺 | **Diagnose** | Sensoren „Portal-Status“, „Datenqualität“, „Änderungshistorie“ | Zustand der Verbindung, auffällige Daten, die letzten 50 Änderungen (bleiben nach Neustart erhalten). |
 | 🏫 | **Schulkalender** | Kalender „Schulkalender“ | Aus dem iCal-Export des Portals. |
@@ -83,7 +84,6 @@ automation:
   Testaccount des Autors nicht freigeschaltet und ließen sich daher nicht prüfen.
   Es wird nichts simuliert. Hilfe mit einem Account, bei dem diese Module aktiv sind,
   ist willkommen ([Issue eröffnen](https://github.com/JoKeks2023/sph-homeassistant/issues)).
-- **Ferien-Erkennung** – nicht umgesetzt, solange nicht belegt ist, dass der Schulkalender Ferien eindeutig kennzeichnet. „Schultage diese Woche“ ignoriert Ferien.
 - **Fälligkeitsdatum bei Hausaufgaben** – das Portal liefert nur das Datum der Stunde
   (`lesson_date`), keinen Abgabetermin.
 - **Anwesenheitsdaten** werden bewusst nicht ausgelesen.
@@ -152,6 +152,7 @@ No extra server, container or cloud service.
 | Timetable | calendar + *next lesson* / *school start* sensors | weekly plan with your class's substitutions merged in (matched by period **and** subject) |
 | Substitutions | sensor | count + list for your class (auto-detected) |
 | Cancellations | 3 binary sensors | *today*, *first N periods* (N configurable, default 2), *tomorrow*; your class only |
+| Holidays | 2 binary sensors | *today* / *tomorrow*; Hessian school holidays (until summer 2030) and public holidays, lessons are skipped on these days; add your school's extra free days in the options |
 | Homework | sensor | latest entry per course; the date is the lesson date, **not** a due date |
 | School calendar | calendar | from the portal's iCal export |
 

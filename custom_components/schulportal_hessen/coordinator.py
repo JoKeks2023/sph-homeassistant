@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING
 
 from homeassistant.config_entries import ConfigEntry
@@ -26,6 +26,7 @@ from .const import (
     APPLET_HOMEWORK,
     APPLET_SUBSTITUTIONS,
     APPLET_TIMETABLE,
+    CONF_EXTRA_FREE_DAYS,
     DOMAIN,
     EMPTY_TIMETABLE_THRESHOLD,
     EVENT_HOMEWORK_CHANGED,
@@ -42,6 +43,7 @@ from .const import (
     TTL_TIMETABLE,
     UPDATE_INTERVAL,
 )
+from .holidays import KNOWN_UNTIL, build_free_days
 from .parsers import Homework, Lesson, Substitution
 
 if TYPE_CHECKING:
@@ -69,6 +71,8 @@ class SphData:
     consecutive_failures: int = 0
     # Recent changes, oldest first (bounded, persisted separately).
     history: list[dict] = field(default_factory=list)
+    # School-free days (holidays, public holidays, extra days from the options).
+    free_days: dict[date, str] = field(default_factory=dict)
 
     def status(self) -> str:
         """Return "ok", "stale" (old data served) or "no_data"."""
@@ -93,6 +97,8 @@ class SphData:
         ):
             if self.has_applet(applet) and not self.has_fetched(key):
                 issues.append(f"{key}_never_loaded")
+        if dt_util.now().date() > KNOWN_UNTIL:
+            issues.append("holidays_outdated")
         if self.has_fetched("timetable"):
             if not self.lessons:
                 issues.append("timetable_empty")
@@ -155,7 +161,10 @@ class SphCoordinator(DataUpdateCoordinator[SphData]):
             update_interval=UPDATE_INTERVAL,
         )
         self.client = client
-        self._data = SphData()
+        # Options were validated by the options flow; a change reloads the entry.
+        self._data = SphData(
+            free_days=build_free_days(entry.options.get(CONF_EXTRA_FREE_DAYS, ""))
+        )
         self._first = True
         self._empty_timetables = 0
         self._store: Store[dict] = Store(hass, 1, store_key(entry.entry_id))

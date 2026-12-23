@@ -201,19 +201,19 @@ class SchulportalHessenCard extends HTMLElement {
   _week() {
     const week = this._entity("school_week");
     const plan = (week && week.attributes.plan) || [];
-    if (!plan.length) return this._section("Woche", h("div", { class: "muted" }, "Kein Stundenplan vorhanden."));
+    const free = new Map(((week && week.attributes.free_days) || []).map((f) => [f.date, f.name]));
+    if (!plan.length && !free.size) return this._section("Woche", h("div", { class: "muted" }, "Kein Stundenplan vorhanden."));
     const days = new Map();
-    for (const l of plan) {
-      const d = new Date(l.date + "T00:00:00");
-      const wd = (d.getDay() + 6) % 7; // Monday = 0
+    for (const date of [...new Set([...plan.map((l) => l.date), ...free.keys()])].sort()) {
+      const wd = (new Date(date + "T00:00:00").getDay() + 6) % 7; // Monday = 0
       if (this._config.days && !this._config.days.includes(wd)) continue;
-      if (!days.has(l.date)) days.set(l.date, []);
-      days.get(l.date).push(l);
+      days.set(date, plan.filter((l) => l.date === date));
     }
     const now = new Date();
     const grid = h("div", { class: "week" });
     for (const [date, lessons] of days) {
       const col = h("div", { class: "day" }, h("div", { class: "dayhead" }, fmtDate(date)));
+      if (free.has(date)) col.append(h("div", { class: "muted" }, free.get(date)));
       for (const l of lessons) {
         const [sh, sm] = l.start.split(":").map(Number);
         const [eh, em] = l.end.split(":").map(Number);

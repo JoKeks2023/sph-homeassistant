@@ -104,7 +104,7 @@ class SphTimetableCalendar(SphEntity, CalendarEntity):
     """The weekly timetable expanded into calendar events.
 
     Substitutions for the own class are merged in: cancelled or changed
-    lessons get a prefix ("Entfall: Mathematik") and the changed details.
+    lessons get a prefix ("Entfall: Mathematik") and the changed details. Holidays have no lessons.
     """
 
     def __init__(self, coordinator: SphCoordinator) -> None:
@@ -147,7 +147,10 @@ class SphTimetableCalendar(SphEntity, CalendarEntity):
     def event(self) -> CalendarEvent | None:
         """Return the current or next lesson."""
         found = next_lesson(
-            self.coordinator.data.lessons, dt_util.now(), dt_util.DEFAULT_TIME_ZONE
+            self.coordinator.data.lessons,
+            dt_util.now(),
+            dt_util.DEFAULT_TIME_ZONE,
+            self.coordinator.data.free_days,
         )
         return self._to_event(*found) if found else None
 
@@ -162,5 +165,6 @@ class SphTimetableCalendar(SphEntity, CalendarEntity):
                 start_date,
                 end_date,
                 dt_util.DEFAULT_TIME_ZONE,
+                self.coordinator.data.free_days,
             )
         ]

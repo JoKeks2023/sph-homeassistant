@@ -35,6 +35,7 @@ from homeassistant.helpers.selector import (
 
 from .api import SphAuthError, SphClient, SphError, search_schools
 from .const import (
+    CONF_EXTRA_FREE_DAYS,
     CONF_FIRST_HOURS,
     CONF_QUERY,
     CONF_SCHOOL,
@@ -43,6 +44,7 @@ from .const import (
     DEFAULT_FIRST_HOURS,
     DOMAIN,
 )
+from .holidays import parse_extra_days
 
 _LOGGER = logging.getLogger(__name__)
 MAX_RESULTS = 100
@@ -67,7 +69,9 @@ class SphConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def _check_login(self, school_id: str, username: str, password: str) -> str | None:
         """Try to log in. Returns an error key or None."""
-        session = async_create_clientsession(self.hass, cookie_jar=aiohttp.CookieJar())
+        session = async_create_clientsession(
+            self.hass, auto_cleanup=False, cookie_jar=aiohttp.CookieJar()
+        )
         client = SphClient(session, school_id, username, password)
         try:
             await client.login()
@@ -83,7 +87,8 @@ class SphConfigFlow(ConfigFlow, domain=DOMAIN):
             await client.logout()
             return None
         finally:
-            await session.close()
+            # Home Assistant owns the shared connector: detach, never close.
+            session.detach()
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -213,26 +218,40 @@ class SphConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class SphOptionsFlow(OptionsFlow):
-    """Options: how many first periods count for the "first hours" sensor."""
+    """Options: first periods for the cancellation sensor, extra free days."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Show the options form."""
+        errors: dict[str, str] = {}
         if user_input is not None:
-            return self.async_create_entry(
-                data={CONF_FIRST_HOURS: int(user_input[CONF_FIRST_HOURS])}
-            )
-        current = self.config_entry.options.get(CONF_FIRST_HOURS, DEFAULT_FIRST_HOURS)
+            extra = user_input.get(CONF_EXTRA_FREE_DAYS, "").strip()
+            try:
+                parse_extra_days(extra)
+            except ValueError:
+                errors[CONF_EXTRA_FREE_DAYS] = "invalid_dates"
+            else:
+                return self.async_create_entry(
+                    data={
+                        CONF_FIRST_HOURS: int(user_input[CONF_FIRST_HOURS]),
+                        CONF_EXTRA_FREE_DAYS: extra,
+                    }
+                )
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_FIRST_HOURS, default=DEFAULT_FIRST_HOURS): NumberSelector(
+                    NumberSelectorConfig(min=1, max=10, step=1, mode=NumberSelectorMode.BOX)
+                ),
+                vol.Optional(CONF_EXTRA_FREE_DAYS): TextSelector(
+                    TextSelectorConfig(multiline=True)
+                ),
+            }
+        )
         return self.async_show_form(
             step_id="init",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_FIRST_HOURS, default=current): NumberSelector(
-                        NumberSelectorConfig(
-                            min=1, max=10, step=1, mode=NumberSelectorMode.BOX
-                        )
-                    )
-                }
+            data_schema=self.add_suggested_values_to_schema(
+                schema, self.config_entry.options if user_input is None else user_input
             ),
+            errors=errors,
         )

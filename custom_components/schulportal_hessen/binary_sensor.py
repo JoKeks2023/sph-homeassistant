@@ -1,4 +1,4 @@
-"""Cancellation (Entfall) binary sensors for Schulportal Hessen."""
+"""Cancellation (Entfall) and holiday binary sensors for Schulportal Hessen."""
 
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ from .cancellations import cancellations_on, first_hours_cancelled
 from .const import APPLET_SUBSTITUTIONS, CONF_FIRST_HOURS, DEFAULT_FIRST_HOURS
 from .coordinator import SphData
 from .entity import SphEntity
+from .holidays import KNOWN_UNTIL
 from .subjects import full_subject
 
 SCAN_INTERVAL = timedelta(minutes=1)
@@ -44,11 +45,55 @@ BINARY_SENSORS: tuple[SphBinarySensorDescription, ...] = (
 async def async_setup_entry(
     hass: HomeAssistant, entry: SphConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    """Create the sensors if the account has the substitution plan."""
+    """Create the sensors; cancellations need the substitution plan."""
     coordinator = entry.runtime_data
-    if not coordinator.data.has_applet(APPLET_SUBSTITUTIONS):
-        return
-    async_add_entities(SphCancellationSensor(coordinator, d) for d in BINARY_SENSORS)
+    entities: list[BinarySensorEntity] = [
+        SphHolidaySensor(coordinator, "holiday_today", 0),
+        SphHolidaySensor(coordinator, "holiday_tomorrow", 1),
+    ]
+    if coordinator.data.has_applet(APPLET_SUBSTITUTIONS):
+        entities += [SphCancellationSensor(coordinator, d) for d in BINARY_SENSORS]
+    async_add_entities(entities)
+
+
+class SphHolidaySensor(SphEntity, BinarySensorEntity):
+    """On if the day is a school holiday, public holiday or extra free day.
+
+    A plain weekend is not a holiday, so the sensor stays off.
+    """
+
+    # The day rolls over with the clock, so re-evaluate from cached data.
+    _attr_should_poll = True
+
+    def __init__(self, coordinator, key: str, day_offset: int) -> None:
+        """Initialise the sensor."""
+        super().__init__(coordinator, key)
+        self._day_offset = day_offset
+
+    async def async_update(self) -> None:
+        """Re-evaluate; never hits the portal."""
+
+    @property
+    def available(self) -> bool:
+        """Always available: the dates do not come from the portal."""
+        return True
+
+    def _day(self) -> date:
+        return dt_util.now().date() + timedelta(days=self._day_offset)
+
+    @property
+    def is_on(self) -> bool | None:
+        """Return True on a free day, None beyond the published dates."""
+        day = self._day()
+        if day in self.coordinator.data.free_days:
+            return True
+        return None if day > KNOWN_UNTIL else False
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return the date and the name of the holiday."""
+        day = self._day()
+        return {"date": day.isoformat(), "reason": self.coordinator.data.free_days.get(day)}
 
 
 class SphCancellationSensor(SphEntity, BinarySensorEntity):

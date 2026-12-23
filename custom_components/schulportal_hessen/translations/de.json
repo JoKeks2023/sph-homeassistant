@@ -104,6 +104,12 @@
       },
       "cancellation_tomorrow": {
         "name": "Entfall morgen"
+      },
+      "holiday_today": {
+        "name": "Ferien/Feiertag heute"
+      },
+      "holiday_tomorrow": {
+        "name": "Ferien/Feiertag morgen"
       }
     }
   },
@@ -112,12 +118,17 @@
       "init": {
         "title": "Optionen",
         "data": {
-          "first_hours": "Anzahl der ersten Stunden"
+          "first_hours": "Anzahl der ersten Stunden",
+          "extra_free_days": "Bewegliche Ferientage"
         },
         "data_description": {
-          "first_hours": "Der Sensor „Entfall in den ersten Stunden“ ist an, wenn eine der Stunden 1 bis N entfällt."
+          "first_hours": "Der Sensor „Entfall in den ersten Stunden“ ist an, wenn eine der Stunden 1 bis N entfällt.",
+          "extra_free_days": "Schulfreie Tage deiner Schule, z. B. 08.02.2027, 07.05.2027 - 10.05.2027. Hessische Schulferien und Feiertage sind bereits enthalten."
         }
       }
+    },
+    "error": {
+      "invalid_dates": "Ungültiges Datum. Format: TT.MM.JJJJ, mehrere durch Komma getrennt, Zeiträume mit Bindestrich."
     }
   },
   "issues": {

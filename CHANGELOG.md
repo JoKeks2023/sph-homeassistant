@@ -1,5 +1,16 @@
 # Changelog
 
+## Unveröffentlicht
+
+* Neu: Ferien und Feiertage in Hessen. „Nächste Stunde“, „Unterrichtsbeginn“, „Unterrichtsende“, „Tagesübersicht“, „Schultage diese Woche“, Stundenplan-Kalender und Karte berücksichtigen sie. Die Schulferien sind bis Sommer 2030 hinterlegt, es gibt keinen zusätzlichen Abruf. **Geändertes Verhalten:** An diesen Tagen wird kein Unterricht mehr angezeigt.
+* Neu: Binary-Sensoren „Ferien/Feiertag heute“ und „Ferien/Feiertag morgen“ (Attribut `reason`).
+* Neu: Option „Bewegliche Ferientage“ für schulfreie Tage der eigenen Schule.
+* Die Vorschau auf die nächste Stunde reicht jetzt 28 statt 14 Tage (über die Weihnachtsferien hinweg). In den Sommerferien ist sie anfangs „unbekannt“.
+* „Datenqualität“ meldet `holidays_outdated`, wenn die hinterlegten Ferientermine abgelaufen sind.
+* Fix: Antwortet das Portal beim Login mit einem Serverfehler (5xx) oder „zu viele Anfragen“ (429), gilt das als Verbindungsproblem und nicht mehr als falsches Passwort. Bisher fragte Home Assistant dann nach dem Passwort und stoppte die Aktualisierung.
+* Fix: Der Login-Check bei Einrichtung und Reauth löst keine Home-Assistant-Warnung („closes the Home Assistant aiohttp session“) mehr aus.
+* CI: HA-Tests laufen zusätzlich mit Python 3.14 und damit gegen neuere Home-Assistant-Versionen; GitHub-Actions aktualisiert.
+
 ## 0.3.0 – 2026-11-25
 
 Neu: Tagesübersicht und Unterrichtsende, Änderungs-Events und -Historie, Diagnose-Sensoren, Karte 2.0. Alles wird aus den bereits geladenen Daten berechnet, es gibt keine zusätzlichen Portal-Abrufe. Keine Änderungen an bestehenden Entitäten und Events. Nicht enthalten: Ferien-Erkennung (der Schulkalender wurde nicht auf echte Ferien-Einträge geprüft).

@@ -41,6 +41,7 @@ CANCELLATION_KINDS = frozenset(
 
 CONF_FIRST_HOURS = "first_hours"
 DEFAULT_FIRST_HOURS = 2
+CONF_EXTRA_FREE_DAYS = "extra_free_days"
 
 # Repair: the timetable is practically never legitimately empty, so an empty
 # result on this many consecutive fetches suggests the portal markup changed.

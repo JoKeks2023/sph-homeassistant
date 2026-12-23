@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Container, Iterable, Iterator
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, tzinfo
 
 from .cancellations import is_cancellation, parse_periods
 from .parsers import Lesson, Substitution
+
+# Long enough to look past the Christmas holidays, short enough not to predict
+# the next school year's lessons from the old plan during most of the summer.
+LOOKAHEAD_DAYS = 28
 
 
 def lesson_window(lesson: Lesson, day: date, tz: tzinfo) -> tuple[datetime, datetime]:
@@ -19,14 +23,21 @@ def lesson_window(lesson: Lesson, day: date, tz: tzinfo) -> tuple[datetime, date
 
 
 def lessons_between(
-    lessons: list[Lesson], start: datetime, end: datetime, tz: tzinfo
+    lessons: list[Lesson],
+    start: datetime,
+    end: datetime,
+    tz: tzinfo,
+    no_school: Container[date] = (),
 ) -> Iterator[tuple[Lesson, datetime, datetime]]:
-    """Yield lessons overlapping [start, end) by expanding the weekly plan."""
+    """Yield lessons overlapping [start, end) by expanding the weekly plan.
+
+    Days in ``no_school`` (holidays) have no lessons.
+    """
     day = start.astimezone(tz).date()
     last_day = end.astimezone(tz).date()
     while day <= last_day:
         for lesson in lessons:
-            if lesson.weekday != day.weekday():
+            if lesson.weekday != day.weekday() or day in no_school:
                 continue
             lesson_start, lesson_end = lesson_window(lesson, day, tz)
             if lesson_end > start and lesson_start < end:
@@ -35,10 +46,11 @@ def lessons_between(
 
 
 def next_lesson(
-    lessons: list[Lesson], now: datetime, tz: tzinfo
+    lessons: list[Lesson], now: datetime, tz: tzinfo, no_school: Container[date] = ()
 ) -> tuple[Lesson, datetime, datetime] | None:
-    """Return the current or next lesson within the next 14 days."""
-    found = list(lessons_between(lessons, now, now + timedelta(days=14), tz))
+    """Return the current or next lesson within ``LOOKAHEAD_DAYS``."""
+    end = now + timedelta(days=LOOKAHEAD_DAYS)
+    found = list(lessons_between(lessons, now, end, tz, no_school))
     found = [item for item in found if item[2] > now]
     return min(found, key=lambda item: item[1]) if found else None
 
@@ -85,13 +97,16 @@ def upcoming_lessons(
     now: datetime,
     tz: tzinfo,
     cancellations: Iterable[Substitution] = (),
-    days: int = 14,
+    no_school: Container[date] = (),
+    days: int = LOOKAHEAD_DAYS,
 ) -> list[tuple[Lesson, datetime, datetime, bool]]:
     """Lessons that have not ended yet, ordered by start, with a cancelled flag."""
     cancellations = list(cancellations)
     result = [
         (lesson, start, end, is_lesson_cancelled(lesson, start.date(), cancellations))
-        for lesson, start, end in lessons_between(lessons, now, now + timedelta(days=days), tz)
+        for lesson, start, end in lessons_between(
+            lessons, now, now + timedelta(days=days), tz, no_school
+        )
         if end > now
     ]
     return sorted(result, key=lambda item: item[1])
@@ -102,10 +117,13 @@ def next_lesson_skipping_cancelled(
     now: datetime,
     tz: tzinfo,
     cancellations: Iterable[Substitution] = (),
+    no_school: Container[date] = (),
 ) -> tuple[tuple[Lesson, datetime, datetime] | None, list[tuple[Lesson, datetime]]]:
     """Return (next lesson that takes place, cancelled lessons skipped on the way)."""
     skipped: list[tuple[Lesson, datetime]] = []
-    for lesson, start, end, cancelled in upcoming_lessons(lessons, now, tz, cancellations):
+    for lesson, start, end, cancelled in upcoming_lessons(
+        lessons, now, tz, cancellations, no_school
+    ):
         if cancelled:
             skipped.append((lesson, start))
             continue
@@ -118,6 +136,7 @@ def next_school_start(
     now: datetime,
     tz: tzinfo,
     cancellations: Iterable[Substitution] = (),
+    no_school: Container[date] = (),
 ) -> tuple[Lesson, datetime] | None:
     """Start of the first lesson that takes place on the next day that has one.
 
@@ -125,7 +144,9 @@ def next_school_start(
     after today's first lesson began this points to the next school day.
     """
     first_per_day: dict[date, tuple[Lesson, datetime]] = {}
-    for lesson, start, _end, cancelled in upcoming_lessons(lessons, now, tz, cancellations):
+    for lesson, start, _end, cancelled in upcoming_lessons(
+        lessons, now, tz, cancellations, no_school
+    ):
         if cancelled:
             continue
         day = start.date()
@@ -156,14 +177,17 @@ def day_summary(
     day: date,
     tz: tzinfo,
     rows: Iterable[Substitution] = (),
+    no_school: Container[date] = (),
 ) -> DaySummary | None:
     """Summarise ``day`` from the timetable and the class's substitution rows.
 
     First/last and free periods only consider lessons that take place. A free
     period is a gap longer than ``FREE_PERIOD_MIN_GAP`` between two lessons
     that take place (normal breaks are shorter); this is a heuristic.
-    Returns None if the timetable has no lesson on that weekday.
+    Returns None if there is no lesson on that day (weekday or holiday).
     """
+    if day in no_school:
+        return None
     rows = [r for r in rows if r.day == day]
     planned = sorted(
         (item for item in lessons if item.weekday == day.weekday()),
@@ -200,13 +224,17 @@ def day_summary(
 
 
 def relevant_day_summary(
-    lessons: list[Lesson], now: datetime, tz: tzinfo, rows: Iterable[Substitution] = ()
+    lessons: list[Lesson],
+    now: datetime,
+    tz: tzinfo,
+    rows: Iterable[Substitution] = (),
+    no_school: Container[date] = (),
 ) -> DaySummary | None:
     """Today's summary while today still has a lesson to come, else the next school day."""
     rows = list(rows)
     day = now.astimezone(tz).date()
-    for offset in range(14):
-        summary = day_summary(lessons, day + timedelta(days=offset), tz, rows)
+    for offset in range(LOOKAHEAD_DAYS):
+        summary = day_summary(lessons, day + timedelta(days=offset), tz, rows, no_school)
         if summary is None:
             continue
         if summary.last is None:  # whole day cancelled
@@ -220,7 +248,7 @@ def relevant_day_summary(
 
 @dataclass(frozen=True)
 class WeekSummary:
-    """School days of the current week, derived from the timetable only."""
+    """School days of the current week, derived from timetable and holidays."""
 
     calendar_week: int
     remaining_days: int
@@ -230,12 +258,15 @@ class WeekSummary:
 
 
 def week_summary(
-    lessons: list[Lesson], now: datetime, tz: tzinfo, rows: Iterable[Substitution] = ()
+    lessons: list[Lesson],
+    now: datetime,
+    tz: tzinfo,
+    rows: Iterable[Substitution] = (),
+    no_school: Container[date] = (),
 ) -> WeekSummary:
     """Remaining school days this week (Mon-Fri) and the next school day.
 
-    Only the personal timetable and cancellations count. School holidays are
-    NOT known here, so during holidays the weekly plan is still assumed.
+    The personal timetable, cancellations and ``no_school`` days count.
     """
     rows = list(rows)
     today = now.astimezone(tz).date()
@@ -245,13 +276,13 @@ def week_summary(
         day = monday + timedelta(days=offset)
         if day < today:
             continue
-        summary = day_summary(lessons, day, tz, rows)
+        summary = day_summary(lessons, day, tz, rows, no_school)
         if summary is None or summary.last is None:
             continue
         if day > today or summary.last[1] > now:
             remaining += 1
-    nxt = relevant_day_summary(lessons, now, tz, rows)
-    today_summary = day_summary(lessons, today, tz, rows)
+    nxt = relevant_day_summary(lessons, now, tz, rows, no_school)
+    today_summary = day_summary(lessons, today, tz, rows, no_school)
     return WeekSummary(
         calendar_week=today.isocalendar().week,
         remaining_days=remaining,
@@ -266,6 +297,7 @@ def week_plan(
     now: datetime,
     tz: tzinfo,
     rows: Iterable[Substitution] = (),
+    no_school: Container[date] = (),
 ) -> tuple[date, list[dict[str, str]]]:
     """Lessons of the school week (Mon-Fri) with substitutions merged in.
 
@@ -280,6 +312,8 @@ def week_plan(
     plan: list[dict[str, str]] = []
     for offset in range(5):
         day = monday + timedelta(days=offset)
+        if day in no_school:
+            continue
         for lesson in sorted(
             (item for item in lessons if item.weekday == day.weekday()),
             key=lambda item: item.start,
